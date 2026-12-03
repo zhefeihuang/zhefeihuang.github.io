@@ -1,0 +1,1 @@
+(()=>{const rate=8.718,gbp=Object.freeze({peel:65,pulp:30,duo:88});const cny=Object.freeze(Object.fromEntries(Object.entries(gbp).map(([id,value])=>[id,Math.round(value*rate)])));window.IMMANENT_PRICING=Object.freeze({rate,date:'2026-12-01',label:'中国银行中行折算价',source:'https://www.boc.cn/sourcedb/whpj/',gbp,cny});})();
