@@ -1,13 +1,21 @@
 from pathlib import Path
-import hashlib,json
+import argparse,hashlib,json,shutil
 from html import escape
 from urllib.parse import urlsplit
 import fitz
+parser=argparse.ArgumentParser(description='Refresh portfolio downloads, all native link hotspots, and optional native-master previews.')
+parser.add_argument('--display-master',type=Path,help='Uncompressed high-fidelity PDF with exactly the same page layout and links as the download.')
+parser.add_argument('--report-dir',type=Path,default=Path('/workspace/portfolio_work/v33/reader'))
+args=parser.parse_args()
+args.report_dir.mkdir(parents=True,exist_ok=True)
 root=Path(__file__).resolve().parents[1]/'zhefeihuang2026'
 config=json.loads((root/'portfolio.config.json').read_text())
 pdf=config['pdf']
-assert pdf=='zhefeihuang_selectedworks.pdf', 'The portfolio filename is permanent.'
+assert pdf=='ZhefeiHuang_Selectedworks.pdf', 'Use the latest explicitly requested permanent filename and case.'
 assert (root/pdf).stat().st_size < config['max_pdf_bytes'], 'The download PDF must remain below 20 MB.'
+for alias in config.get('legacy_pdf_aliases',[config['legacy_pdf_alias']]):
+ assert Path(alias).name==alias and alias.endswith('.pdf')
+ if alias!=pdf: shutil.copyfile(root/pdf,root/alias)
 download_name=pdf
 version=hashlib.sha256((root/pdf).read_bytes()).hexdigest()[:12]
 viewer_version=hashlib.sha256((root/'viewer.js').read_bytes()).hexdigest()[:12]
@@ -20,7 +28,7 @@ brand_url='https://zhefeihuang.github.io/work/immanent/'
 page_links={}
 link_rules=[]
 with fitz.open(root/pdf) as document:
- assert len(document)==30
+ assert len(document)==config['page_count']==30
  for number,page in enumerate(document,1):
   links=[]
   for index,link in enumerate(page.get_links(),1):
@@ -59,6 +67,31 @@ with fitz.open(root/pdf) as document:
    link_rules.append('.'+cls+'{left:'+f'{x0/page.rect.width*100:.6f}'+'%;top:'+f'{y0/page.rect.height*100:.6f}'+'%;width:'+f'{(x1-x0)/page.rect.width*100:.6f}'+'%;height:'+f'{(y1-y0)/page.rect.height*100:.6f}'+'%}')
   page_links[number]=links
 assert any(page_links.values()), 'The PDF must retain its native navigation and website links.'
+preview_report=None
+if args.display_master:
+ from PIL import Image
+ def native_links(page):
+  return [(row['kind'],tuple(round(v,4) for v in row['from']),row.get('uri'),row.get('page')) for row in page.get_links()]
+ widths=config['preview_widths']
+ tiers=[('small',widths['small'],88),('medium',widths['medium'],90),('',widths['standard'],92),('large',widths['large'],94)]
+ master_hash=hashlib.sha256(args.display_master.read_bytes()).hexdigest()
+ assert master_hash!=hashlib.sha256((root/pdf).read_bytes()).hexdigest(), 'Render previews from the native display master, not from the optimized download PDF.'
+ previews=[]
+ with fitz.open(args.display_master) as master,fitz.open(root/pdf) as document:
+  assert len(master)==len(document)==30
+  for i,(page,download_page) in enumerate(zip(master,document),1):
+   assert page.rect==download_page.rect,(i,'display/download page dimensions differ')
+   assert native_links(page)==native_links(download_page),(i,'display/download native links differ')
+   for tier,width,quality in tiers:
+    target=root/'previews'/tier/f'page-{i:02}.jpg'
+    target.parent.mkdir(parents=True,exist_ok=True)
+    pix=page.get_pixmap(matrix=fitz.Matrix(width/page.rect.width,width/page.rect.width),colorspace=fitz.csRGB,alpha=False)
+    image=Image.frombytes('RGB',(pix.width,pix.height),pix.samples)
+    image.save(target,format='JPEG',quality=quality,subsampling=0,optimize=True)
+    previews.append({'page':i,'tier':tier or 'standard','width':pix.width,'height':pix.height,'bytes':target.stat().st_size,'sha256':hashlib.sha256(target.read_bytes()).hexdigest()})
+   print(f'Rendered native-master previews for page {i}/30',flush=True)
+ preview_report={'display_master':str(args.display_master),'display_master_sha256':master_hash,'previews':previews,'total_bytes':sum(row['bytes'] for row in previews),'method':'Each resolution is rendered directly from the native display master once; no download-PDF upscaling and no preview-to-preview recompression.'}
+ (args.report_dir/'preview-render-report.json').write_text(json.dumps(preview_report,ensure_ascii=False,indent=2)+'\n')
 (root/'page-links.css').write_text('/* Generated from the portfolio PDF link rectangles. */\n'+'\n'.join(link_rules)+'\n')
 links_version=hashlib.sha256((root/'page-links.css').read_bytes()).hexdigest()[:12]
 icons={
@@ -109,9 +142,9 @@ html='''<!doctype html>
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
-  <title>zhefeihuang2026 · Selected Works</title>
+  <title>ZhefeiHuang_Selectedworks.pdf · 黄浙菲作品集</title>
   <meta name="description" content="黄浙菲 Zhefei Huang · Selected Works 2023–2026。在线阅读完整30页作品集，直接下载高清PDF，无需登录。">
-  <meta property="og:title" content="zhefeihuang2026 · Selected Works">
+  <meta property="og:title" content="ZhefeiHuang_Selectedworks.pdf · 黄浙菲作品集">
   <meta property="og:description" content="黄浙菲 · 2023–2026 作品集。在线阅读 / 下载完整PDF。">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://zhefeihuang.github.io/zhefeihuang2026/">
@@ -187,4 +220,6 @@ for placeholder,value in {'HEADER_DOWNLOAD':download(),'FOOTER_DOWNLOAD':downloa
  html=html.replace('{'+placeholder+'}',value)
 assert '{HEADER_DOWNLOAD}' not in html
 (root/'index.html').write_text(html)
+report={'pdf':pdf,'bytes':(root/pdf).stat().st_size,'sha256':hashlib.sha256((root/pdf).read_bytes()).hexdigest(),'version':version,'page_count':30,'native_pdf_hotspots':sum(map(len,page_links.values())),'hotspots_by_page':{str(number):len(rows) for number,rows in page_links.items() if rows},'aliases':{alias:hashlib.sha256((root/alias).read_bytes()).hexdigest() for alias in config.get('legacy_pdf_aliases',[config['legacy_pdf_alias']])},'viewer_unchanged':True,'display_master':str(args.display_master) if args.display_master else None,'preview_count':len(preview_report['previews']) if preview_report else None}
+(args.report_dir/'reader-build-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
 print('Wrote site HTML with 30 static page previews, '+str(sum(map(len,page_links.values())))+' native PDF link hotspots and direct PDF downloads.')
