@@ -315,3 +315,12 @@
    This is visual attribution, not copy protection or a guarantee of removal resistance. */
 .ownership-texture{position:fixed;inset:0;z-index:2147483646;pointer-events:none!important;user-select:none;-webkit-user-select:none;background-image:url('assets/ownership-microtexture-v31.svg');background-repeat:repeat;background-position:0 0;background-size:288px 192px;contain:strict}
 @media print{.ownership-texture{position:fixed;inset:0;background-image:url('assets/ownership-microtexture-v31.svg');-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+/* V32: clear author credit within the existing proposal strip. */
+.edition-v6{--creator-banner-height:30px}
+.edition-v6 .demo-banner{height:var(--creator-banner-height);min-height:var(--creator-banner-height);gap:10px;padding:0 12px;line-height:1.2;letter-spacing:0;white-space:nowrap;color:#62694f}
+.edition-v6 .demo-banner .creator-name{font:14px/1.2 Georgia,"Times New Roman",serif;letter-spacing:.025em;color:#4e573d}
+.edition-v6 .demo-banner .creator-context{font-size:13px;letter-spacing:.035em;color:#70705c}
+.edition-v6 .topbar,.edition-v6 .page-title{top:var(--creator-banner-height)}
+.edition-v6 #details,.edition-v6 #parameters,.edition-v6 #reviews,.edition-v6 #usage,.edition-v6 #refill-scene,.edition-v6 #product-start{scroll-margin-top:calc(var(--creator-banner-height) + 76px)}
+.edition-v6 .product-footer .creator-credit{font:13px/1.6 Georgia,"Times New Roman",serif;letter-spacing:.025em;color:#686c56;margin:16px 0 0}
