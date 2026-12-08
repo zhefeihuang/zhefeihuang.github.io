@@ -309,3 +309,9 @@
 
 /* An opaque scene paper background keeps refractive surfaces correctly composited. */
 .edition-v6 .refill-retail-section{background:#fbf6ec}
+
+/* V31: a static copyright microtexture, kept outside route content.
+   It covers screenshots of media, model and order states without intercepting input.
+   This is visual attribution, not copy protection or a guarantee of removal resistance. */
+.ownership-texture{position:fixed;inset:0;z-index:2147483646;pointer-events:none!important;user-select:none;-webkit-user-select:none;background-image:url('assets/ownership-microtexture-v31.svg');background-repeat:repeat;background-position:0 0;background-size:288px 192px;contain:strict}
+@media print{.ownership-texture{position:fixed;inset:0;background-image:url('assets/ownership-microtexture-v31.svg');-webkit-print-color-adjust:exact;print-color-adjust:exact}}
